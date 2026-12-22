@@ -9,5 +9,12 @@
   "maxMemoryMbytes": 512,
   "input": "./input_schema.json",
   "dockerfile": "./Dockerfile",
-  "storages": { "dataset": "./dataset_schema.json" }
+  "storages": {
+    "dataset": "./dataset_schema.json"
+  },
+  "output": "./output_schema.json",
+  "categories": [
+    "AUTOMATION",
+    "DEVELOPER_TOOLS"
+  ]
 }

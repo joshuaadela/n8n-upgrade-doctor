@@ -18,6 +18,13 @@ n8n 3.0 removed 37 node types, including Function, Function Item, Cron, Interval
 
 For an instance scan, create an API key with only the `workflow:list` and `workflow:read` scopes. The tool only reads workflows. It never changes your instance.
 
+## What it costs
+
+- **$0.02** for each workflow scanned.
+- **$0.50** for each workflow that comes back fixed. Workflows with nothing to convert cost only the scan.
+
+Set a maximum cost per run in Apify and the tool stops before going over it. To check a single workflow for free, use the [browser version](https://www.joshuaadela.com/n8n-upgrade-doctor/).
+
 ## Nodes it converts
 
 | Old node | New node |

@@ -1,0 +1,8 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "n8n 3.0 Upgrade Doctor output",
+  "properties": {
+    "report": { "type": "string", "title": "Upgrade report, one row per workflow", "template": "{{links.apiDefaultDatasetUrl}}/items?view=overview" },
+    "summary": { "type": "string", "title": "Summary of the whole run", "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/OUTPUT" }
+  }
+}
