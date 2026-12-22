@@ -30,6 +30,6 @@ Written for the weekly Claude task and for Joshua.
 
 Remove the default `apify-default-dataset-item` event, or customers are charged twice.
 
-## Stop rule
+## Quarterly rule
 
-On 31 March 2027, if fewer than 10 people other than Joshua have used the Actor, recommend stopping. Demand fades as people finish upgrading; n8n 2.x support ends in December 2027.
+Set by Joshua on 22 December 2026: each project gets one quarter. On 31 March 2027, if this tool has made no profit, recommend clearing it: unpublish it on Apify, turn off its scheduled task and archive this repository. Joshua approves before anything is removed. Demand also fades as people finish upgrading; n8n 2.x support ends in December 2027.
