@@ -1,0 +1,47 @@
+{
+  "title": "n8n 3.0 Upgrade Doctor",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "workflowJson": {
+      "title": "Workflow JSON",
+      "type": "string",
+      "description": "Paste one exported n8n workflow, or a list of them.",
+      "editor": "textarea",
+      "prefill": "{\"name\":\"Sample: nightly report\",\"nodes\":[{\"id\":\"1\",\"name\":\"Every night\",\"type\":\"n8n-nodes-base.cron\",\"typeVersion\":1,\"position\":[0,0],\"parameters\":{\"triggerTimes\":{\"item\":[{\"hour\":2}]}}},{\"id\":\"2\",\"name\":\"Add total\",\"type\":\"n8n-nodes-base.function\",\"typeVersion\":1,\"position\":[200,0],\"parameters\":{\"functionCode\":\"for (const item of items) item.json.total = 1;\\nreturn items;\"}}],\"connections\":{\"Every night\":{\"main\":[[{\"node\":\"Add total\",\"type\":\"main\",\"index\":0}]]}}}"
+    },
+    "workflowUrls": {
+      "title": "Workflow URLs",
+      "type": "array",
+      "description": "Public https links to exported workflow JSON, such as raw GitHub or Gist links.",
+      "editor": "stringList",
+      "items": { "type": "string" }
+    },
+    "n8nUrl": {
+      "title": "n8n instance URL",
+      "type": "string",
+      "description": "Scan a whole instance. Example: https://n8n.example.com. The Actor only reads workflows and never changes them.",
+      "editor": "textfield",
+      "sectionCaption": "Scan a whole n8n instance"
+    },
+    "n8nApiKey": {
+      "title": "n8n API key",
+      "type": "string",
+      "description": "Needs only the workflow:list and workflow:read scopes. Stored encrypted by Apify.",
+      "editor": "textfield",
+      "isSecret": true
+    },
+    "activeOnly": {
+      "title": "Active workflows only",
+      "type": "boolean",
+      "description": "When scanning an instance, skip inactive workflows.",
+      "default": false
+    },
+    "fix": {
+      "title": "Create fixed workflows",
+      "type": "boolean",
+      "description": "Produce converted workflow JSON where possible. Turn off to scan only.",
+      "default": true
+    }
+  }
+}

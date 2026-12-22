@@ -1,0 +1,24 @@
+name: Weekly health
+# Runs the live Actor on a sample and records usage, so the weekly Claude task can read both from the repo.
+on:
+  schedule:
+    - cron: '17 2 * * 1' # Monday 10:17 Manila
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/health.mjs
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+      - run: |
+          git config user.name "health-bot"
+          git config user.email "health-bot@users.noreply.github.com"
+          git add metrics
+          git commit -m "Weekly health [skip ci]" || exit 0
+          git pull --rebase && git push

@@ -1,0 +1,20 @@
+{
+  "name": "n8n-upgrade-doctor",
+  "version": "1.0.0",
+  "description": "Find and fix n8n workflows that break in n8n 3.0",
+  "type": "module",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test test/*.test.js",
+    "sync": "cp src/engine.js docs/engine.js",
+    "drift": "node scripts/check-drift.mjs"
+  },
+  "dependencies": {
+    "apify": "^4.0.0"
+  }
+}

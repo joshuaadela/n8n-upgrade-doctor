@@ -1,0 +1,45 @@
+# n8n 3.0 Upgrade Doctor
+
+Find the n8n workflows that break in n8n 3.0, and get fixed copies back.
+
+n8n 3.0 removed 37 node types, including Function, Function Item, Cron, Interval and Item Lists. Workflows that still use them fail when they run, and their triggers stop firing. This tool scans your workflows, lists every problem, and converts the nodes it can convert safely.
+
+## What you get
+
+- **A report for each workflow:** what breaks, on which node, and what to do about it.
+- **Fixed workflow JSON:** ready to import, with connections, names, positions and credentials references kept.
+- **Clear labels:** `auto` means converted. `auto-review` means converted, but check the note. `manual` means a person has to rebuild it.
+
+## How to use it
+
+1. Paste an exported workflow, add links to workflow files, or enter your n8n URL and an API key.
+2. Run it.
+3. Download the fixed workflow, import it into a test copy of n8n, and run it before you activate it.
+
+For an instance scan, create an API key with only the `workflow:list` and `workflow:read` scopes. The tool only reads workflows. It never changes your instance.
+
+## Nodes it converts
+
+| Old node | New node |
+|---|---|
+| Function, Function Item | Code |
+| Cron, Interval | Schedule Trigger |
+| Item Lists (version 3) | Split Out, Aggregate, Limit, Sort, Remove Duplicates, Summarize |
+| HTML Extract | HTML |
+| Read Binary File(s), Write Binary File | Read/Write Files from Disk |
+| Read PDF | Extract from File |
+| Workflow Trigger | n8n Trigger |
+
+It also reports, without changing them: the other removed nodes (legacy OpenAI, vector store, memory and loader nodes), removed AI Agent modes, Edit Image version 1, sub-workflows loaded from files or URLs, Slack and Gmail trigger changes, and Code nodes that n8n 2.0 already blocks.
+
+## How it differs from n8n's Migration Report
+
+n8n 2.39 and later has a built-in Migration Report. Use it if you can: it also checks server settings, which a workflow file does not contain. This tool helps when you have exported files or templates and no instance, when you are still on 1.x, when you look after several client instances, or when you want Function nodes converted.
+
+## Limits
+
+- Function code that uses legacy helpers such as `getBinaryDataAsync` is reported, not converted.
+- Item Lists nodes older than version 3 are reported, except the Limit operation.
+- Community nodes and server settings are not checked.
+
+Independent tool. Not made or endorsed by n8n.

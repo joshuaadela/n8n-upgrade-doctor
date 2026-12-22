@@ -1,0 +1,22 @@
+{
+  "actorSpecification": 1,
+  "fields": {},
+  "views": {
+    "overview": {
+      "title": "Upgrade report",
+      "transformation": { "fields": ["workflowName", "status", "breaking", "breakingAfterFix", "autoFixed", "autoFixedNeedsReview", "migratedWorkflowUrl"] },
+      "display": {
+        "component": "table",
+        "properties": {
+          "workflowName": { "label": "Workflow" },
+          "status": { "label": "Status" },
+          "breaking": { "label": "Breaking issues", "format": "number" },
+          "breakingAfterFix": { "label": "Left after fix", "format": "number" },
+          "autoFixed": { "label": "Fixed", "format": "number" },
+          "autoFixedNeedsReview": { "label": "Fixed, check it", "format": "number" },
+          "migratedWorkflowUrl": { "label": "Fixed workflow", "format": "link" }
+        }
+      }
+    }
+  }
+}

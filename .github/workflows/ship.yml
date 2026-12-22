@@ -1,0 +1,30 @@
+name: Ship
+# Tests every push. A passing claude/* branch is merged into main, then main is deployed to Apify.
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ship
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - name: Merge into main
+        if: startsWith(github.ref_name, 'claude/')
+        run: git push origin HEAD:main
+      - name: Deploy to Apify
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: |
+          if [ -z "$APIFY_TOKEN" ]; then echo "APIFY_TOKEN is not set yet; skipping deploy."; exit 0; fi
+          npx --yes apify-cli@1 login --token "$APIFY_TOKEN"
+          npx --yes apify-cli@1 push --force
