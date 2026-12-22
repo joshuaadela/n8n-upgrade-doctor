@@ -8,7 +8,7 @@
       "type": "string",
       "description": "Paste one exported n8n workflow, or a list of them.",
       "editor": "textarea",
-      "prefill": "{\"name\":\"Sample: nightly report\",\"nodes\":[{\"id\":\"1\",\"name\":\"Every night\",\"type\":\"n8n-nodes-base.cron\",\"typeVersion\":1,\"position\":[0,0],\"parameters\":{\"triggerTimes\":{\"item\":[{\"hour\":2}]}}},{\"id\":\"2\",\"name\":\"Add total\",\"type\":\"n8n-nodes-base.function\",\"typeVersion\":1,\"position\":[200,0],\"parameters\":{\"functionCode\":\"for (const item of items) item.json.total = 1;\\nreturn items;\"}}],\"connections\":{\"Every night\":{\"main\":[[{\"node\":\"Add total\",\"type\":\"main\",\"index\":0}]]}}}"
+      "prefill": "{\"name\":\"Sample: nightly report\",\"nodes\":[{\"id\":\"1\",\"name\":\"Every night\",\"type\":\"n8n-nodes-base.cron\",\"typeVersion\":1,\"position\":[0,0],\"parameters\":{\"triggerTimes\":{\"item\":[{\"hour\":2}]}}},{\"id\":\"2\",\"name\":\"Add total\",\"type\":\"n8n-nodes-base.function\",\"typeVersion\":1,\"position\":[200,0],\"parameters\":{\"functionCode\":\"for (const item of items) item.json.total = 1;\\nreturn items;\"}},{\"id\":\"3\",\"name\":\"Write summary\",\"type\":\"@n8n/n8n-nodes-langchain.lmChatOpenAi\",\"typeVersion\":1.2,\"position\":[400,200],\"parameters\":{\"model\":{\"__rl\":true,\"mode\":\"list\",\"value\":\"gpt-4o-mini\"},\"options\":{\"temperature\":0.2,\"maxTokens\":500}}}],\"connections\":{\"Every night\":{\"main\":[[{\"node\":\"Add total\",\"type\":\"main\",\"index\":0}]]}}}"
     },
     "workflowUrls": {
       "title": "Workflow URLs",

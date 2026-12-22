@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>n8n 3.0 upgrade checker: find and fix workflows that break</title>
-<meta name="description" content="Free n8n 3.0 checker. Paste a workflow to see which nodes break, and download a version with old Function, Cron and Item Lists nodes replaced. Runs in your browser.">
+<title>n8n checker: 3.0 upgrade and GPT-4o shutdown fixes</title>
+<meta name="description" content="Free n8n workflow checker. See what breaks in n8n 3.0 and when OpenAI shuts down GPT-4o on 14 January 2027, then download a fixed copy. Runs in your browser.">
 <style>
 :root{--bg:#f3f5f4;--card:#fff;--ink:#17211d;--dim:#56635d;--line:#cfd8d3;--go:#0b6b4f;--go-ink:#fff;--bad:#b3261e;--warn:#8a5a00}
 @media (prefers-color-scheme:dark){:root{--bg:#101614;--card:#18201d;--ink:#e6edea;--dim:#9fb0a8;--line:#33403a;--go:#5fd0a8;--go-ink:#0c1a15;--bad:#ff9a90;--warn:#f0c05a}}
@@ -35,6 +35,7 @@ a{color:var(--go)}.btn.primary{color:var(--go-ink)}
 <main>
 <h1>Will your n8n workflow survive 3.0?</h1>
 <p>n8n 3.0 removed 37 node types. Workflows that still use them fail, and their triggers stop. Paste a workflow to see what breaks and download a fixed copy.</p>
+<p><strong>It also finds OpenAI models that are shutting down.</strong> GPT-4o, GPT-4o mini, GPT-4.1 and GPT-4.1 mini stop working in OpenAI's API on 14 January 2027. The replacement rejects some older settings, so this changes the model and those settings together.</p>
 <p class="dim">Your workflow stays in this browser tab. Nothing is uploaded.</p>
 <label for="src"><strong>Exported workflow JSON</strong></label>
 <textarea id="src" spellcheck="false" placeholder='In n8n: open the workflow, select all, copy, then paste here'></textarea>
@@ -45,7 +46,7 @@ a{color:var(--go)}.btn.primary{color:var(--go-ink)}
 <div class="scroll"><table><thead><tr><th>Removed node</th><th>Replacement</th><th>Fixed for you</th></tr></thead><tbody id="tbl"></tbody></table></div>
 <h2>What this can't see</h2>
 <p>Server settings aren't in a workflow file. Before upgrading, also check that you run n8n in Docker, that <code>N8N_DEFAULT_BINARY_DATA_MODE</code> is not <code>default</code>, and that Code nodes finish within the new 60-second limit. On n8n 2.39 or later, use Settings, then Migration Report as well.</p>
-<p class="dim">Back up first and test each fixed workflow before you activate it. This is an independent tool, not made or endorsed by n8n. <a id="hire" hidden>Get help with a migration</a></p>
+<p class="dim">Back up first and test each fixed workflow before you activate it. This is an independent tool, not made or endorsed by n8n or OpenAI. <a id="hire" hidden>Get help with a migration</a></p>
 </main>
 <script src="config.js"></script>
 <script type="module">
@@ -69,7 +70,7 @@ function check() {
     out.append(el('p', 'That is not a workflow export', 'verdict bad'), el('p', $('src').value.trim() ? 'Copy the nodes in n8n, or use Download from the workflow menu, then paste the whole text.' : 'Paste a workflow first.')); return;
   }
   const r = analyzeWorkflow(list[0]);
-  const v = { breaks: [`${r.breaking} ${r.breaking === 1 ? 'thing breaks' : 'things break'} on upgrade`, 'bad'], review: ['No blockers, but check these', 'warn'], ready: ['No problems found', 'good'] }[r.status];
+  const v = { breaks: [`${r.breaking} ${r.breaking === 1 ? 'thing breaks' : 'things break'} on upgrade or when a model shuts down`, 'bad'], review: ['No blockers, but check these', 'warn'], ready: ['No problems found', 'good'] }[r.status];
   out.append(el('p', v[0], `verdict ${v[1]}`), el('p', `${r.workflowName}: ${r.nodeCount} nodes checked. ${r.autoFixed + r.autoFixedNeedsReview} fixed, ${r.breakingAfterFix} left to fix by hand.`, 'dim'));
   if (list.length > 1) out.append(el('p', `Only the first of ${list.length} workflows was checked.`, 'warn'));
   if (r.migratedWorkflow) {
@@ -96,6 +97,7 @@ $('demo').onclick = () => {
     { id: '1', name: 'Every night', type: B + 'cron', typeVersion: 1, position: [0, 0], parameters: { triggerTimes: { item: [{ hour: 2 }] } } },
     { id: '2', name: 'Add total', type: B + 'function', typeVersion: 1, position: [200, 0], parameters: { functionCode: 'for (const item of items) item.json.total = 1;\nreturn items;' } },
     { id: '3', name: 'Summarise', type: '@n8n/n8n-nodes-langchain.lmOpenAi', typeVersion: 1, position: [400, 0], parameters: {} },
+    { id: '4', name: 'Write summary', type: '@n8n/n8n-nodes-langchain.lmChatOpenAi', typeVersion: 1.2, position: [600, 0], parameters: { model: { __rl: true, mode: 'list', value: 'gpt-4o-mini' }, options: { temperature: 0.2, maxTokens: 500 } } },
   ], connections: { 'Every night': { main: [[{ node: 'Add total', type: 'main', index: 0 }]] } } }, null, 2);
   check();
 };

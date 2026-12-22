@@ -60,3 +60,42 @@ test('parsing', () => {
   assert.throws(() => parseWorkflows('{"a":1}'), /No n8n workflow/);
 });
 test('summary', () => assert.equal(summarize([analyzeWorkflow(wf({ type: B + 'cron' }))]).willBreak, 1));
+
+const rl = (value) => ({ __rl: true, mode: 'list', value, cachedResultName: value });
+const chatNode = (v, model, options = {}, more = {}) => one({ type: L + 'lmChatOpenAi', typeVersion: v, parameters: { model, options, ...more } });
+test('GPT-4o chat model moves with settings the new model accepts', () => {
+  const { r, f, node } = chatNode(1.2, rl('gpt-4o-mini'), { temperature: 0.2, maxTokens: 500, frequencyPenalty: 0.4 });
+  assert.equal(r.status, 'breaks'); assert.equal(r.breakingAfterFix, 0); assert.equal(f.fix, 'auto-review'); assert.equal(f.target, 'OpenAI');
+  assert.deepEqual(node.parameters.model, { __rl: true, mode: 'id', value: 'gpt-6-luna' });
+  assert.deepEqual(JSON.parse(node.parameters.options.extraBody), { reasoning_effort: 'none', max_completion_tokens: 500 });
+  assert.equal(node.parameters.options.temperature, 0.2);
+  assert.ok(!('maxTokens' in node.parameters.options) && !('frequencyPenalty' in node.parameters.options));
+});
+test('Responses API keeps the token limit and existing Extra Body', () => {
+  const { node } = chatNode(1.3, rl('gpt-4.1'), { maxTokens: 50, extraBody: '{"store":false}' });
+  assert.equal(node.parameters.options.maxTokens, 50);
+  assert.deepEqual(JSON.parse(node.parameters.options.extraBody), { store: false, reasoning: { effort: 'none' } });
+});
+test('GPT-5 keeps its reasoning effort; Chat Completions is left for a person', () => {
+  assert.deepEqual(JSON.parse(chatNode(1.3, rl('gpt-5-mini'), { reasoningEffort: 'low' }).node.parameters.options.extraBody), { reasoning: { effort: 'low' } });
+  assert.equal(chatNode(1.2, rl('gpt-5-mini')).f.fix, 'manual');
+});
+test('models that are safe, custom, fine-tuned or dynamic are not rewritten', () => {
+  assert.equal(chatNode(1.2, rl('gpt-6-luna')).f, undefined);
+  assert.equal(chatNode(1, 'gpt-4o', { baseURL: 'https://llm.example.com/v1' }).f, undefined);
+  assert.equal(chatNode(1.2, rl('ft:gpt-4o-mini-2024-07-18:me::abc')).f.fix, 'manual');
+  assert.equal(chatNode(1.2, rl('={{ $json.vip ? "gpt-4o" : "gpt-6-luna" }}')).f.fix, 'manual');
+  assert.equal(chatNode(1.2, rl('={{ "gpt-4o-custom" }}')).f, undefined);
+  assert.equal(chatNode(1.2, rl('gpt-4o'), { extraBody: '={{ $json.x }}' }).f.fix, 'manual');
+});
+test('OpenAI node with connected tools on version 1 is left for a person', () => {
+  const w = wf({ type: L + 'openAi', typeVersion: 1.8, parameters: { modelId: rl('gpt-4o'), options: {} } }, { type: L + 'toolCalculator' });
+  assert.equal(analyzeWorkflow(w).findings[0].fix, 'auto-review');
+  w.connections = { N1: { ai_tool: [[{ node: 'N0', type: 'ai_tool', index: 0 }]] } };
+  assert.equal(analyzeWorkflow(w).findings[0].fix, 'manual');
+});
+test('direct API calls and assistants are reported', () => {
+  assert.match(one({ type: B + 'httpRequest', parameters: { url: 'https://api.openai.com/v1/chat/completions', jsonBody: '{"model":"gpt-4o"}' } }).f.message, /gpt-4o\./);
+  assert.equal(one({ type: B + 'httpRequest', parameters: { url: 'https://example.com', jsonBody: '{"model":"gpt-4o"}' } }).f, undefined);
+  assert.equal(one({ type: L + 'openAi', typeVersion: 1.8, parameters: { resource: 'assistant' } }).f.rule, 'openai-assistants');
+});

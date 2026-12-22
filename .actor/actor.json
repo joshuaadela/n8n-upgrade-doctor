@@ -2,7 +2,7 @@
   "actorSpecification": 1,
   "name": "n8n-upgrade-doctor",
   "title": "n8n 3.0 Upgrade Doctor: Find & Fix Breaking Workflows",
-  "description": "Scan n8n workflows for nodes and settings that break in n8n 3.0, and get back converted workflow JSON with old Function, Cron, Item Lists and file nodes replaced.",
+  "description": "Scan n8n workflows for nodes that break in n8n 3.0 and for OpenAI models that are shutting down, such as GPT-4o on 14 January 2027. Get back fixed workflow JSON with old nodes, models and settings replaced.",
   "version": "1.0",
   "buildTag": "latest",
   "minMemoryMbytes": 128,

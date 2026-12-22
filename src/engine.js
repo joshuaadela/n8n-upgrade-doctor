@@ -55,6 +55,24 @@ export const REMOVED_IN_V2 = {
   [B + 'automizy']: null,
 };
 
+// OpenAI models with a shutdown date, from https://developers.openai.com/api/docs/deprecations (read 22 December 2026).
+// Only models that OpenAI lists by name belong here. Fine-tuned versions follow their base model.
+const JAN = '14 January 2027';
+const DEC = '11 December 2026';
+const OCT = '23 October 2026';
+const SEP = '28 September 2026';
+export const RETIRED_MODELS = Object.fromEntries([
+  [JAN, 'gpt-6-luna', ['gpt-4o', 'gpt-4o-2024-08-06', 'gpt-4o-2024-11-20', 'gpt-4o-mini', 'gpt-4o-mini-2024-07-18', 'gpt-4.1', 'gpt-4.1-2025-04-14', 'gpt-4.1-mini', 'gpt-4.1-mini-2025-04-14']],
+  [DEC, 'gpt-6.2-sol', ['gpt-5', 'gpt-5-2025-08-07', 'o3', 'o3-2025-04-16']],
+  [DEC, 'gpt-6.1-terra', ['gpt-5-mini', 'gpt-5-mini-2025-08-07']],
+  [DEC, 'gpt-6-luna', ['gpt-5-nano', 'gpt-5-nano-2025-08-07']],
+  [DEC, 'gpt-6.2-sol in pro mode', ['gpt-5-pro', 'gpt-5-pro-2025-10-06', 'o3-pro', 'o3-pro-2025-06-10']],
+  [OCT, 'gpt-5.6-terra', ['gpt-3.5-turbo', 'gpt-3.5-turbo-0125', 'o4-mini', 'o4-mini-2025-04-16']],
+  [OCT, 'gpt-5.6-sol', ['gpt-4', 'gpt-4-0613', 'gpt-4-1106-preview', 'gpt-4-turbo', 'gpt-4-turbo-2024-04-09', 'gpt-4o-2024-05-13', 'o1', 'o1-2024-12-17', 'o3-mini', 'o3-mini-2025-01-31']],
+  [OCT, 'gpt-5.6-luna', ['gpt-4.1-nano', 'gpt-4.1-nano-2025-04-14']],
+  [SEP, 'gpt-5.6-terra', ['gpt-3.5-turbo-1106', 'gpt-3.5-turbo-instruct']],
+].flatMap(([date, replacement, ids]) => ids.map((id) => [id, { date, replacement }])));
+
 const AGENT_MODES = {
   conversationalAgent: 'Conversational Agent',
   openAiFunctionsAgent: 'OpenAI Functions Agent',
@@ -212,6 +230,116 @@ export const FIXERS = {
   [B + 'workflowTrigger']: fixWorkflowTrigger,
 };
 
+// ---------------------------------------------------------------- OpenAI model shutdowns
+
+const CHAT = L + 'lmChatOpenAi';
+const OPENAI = L + 'openAi';
+const official = (url) => !url || String(url).startsWith('https://api.openai.com');
+const fineTuneBase = (id) => (id.startsWith('ft:') ? id.split(':')[1] : null);
+const lookup = (id) => {
+  if (typeof id !== 'string') return null;
+  const base = fineTuneBase(id);
+  const key = base ?? id;
+  return Object.hasOwn(RETIRED_MODELS, key) ? { ...RETIRED_MODELS[key], fineTuned: Boolean(base) } : null;
+};
+const ANSWERS = 'The new model writes differently. Compare a few real answers before you switch it on.';
+
+/** Moves a chat node to a model that rejects some GPT-4 settings. Works on `p` in place; returns { notes } or { manual }. */
+function moveChatModel(node, p, to, date) {
+  const responses = Number(node.typeVersion ?? 1) >= 1.3 && p.responsesApiEnabled !== false;
+  const o = p.options ?? {};
+  let extra = {};
+  if (o.extraBody !== undefined && o.extraBody !== '') {
+    try { extra = typeof o.extraBody === 'string' ? JSON.parse(o.extraBody) : clone(o.extraBody); } catch { return { manual: 'Extra Body is set by an expression or is not valid JSON, so the new settings cannot be merged into it.' }; }
+    if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return { manual: 'Extra Body is not a JSON object.' };
+    if (extra.stop !== undefined) return { manual: `Extra Body sets stop, which ${to} does not accept.` };
+  }
+  if (isExpr(p.responsesApiEnabled)) return { manual: 'Use Responses API is set by an expression.' };
+  // GPT-4 models never reasoned, so keep that. GPT-5 and o3 did, so keep their effort.
+  const reasoned = date === DEC;
+  if (reasoned && !responses) return { manual: `This node uses Chat Completions, where ${to} accepts tools only with reasoning off. Turn on Use Responses API (node version 1.3), then choose the model.` };
+  if (isExpr(o.reasoningEffort) || isExpr(o.maxTokens)) return { manual: 'A model setting is set by an expression.' };
+  const effort = reasoned ? o.reasoningEffort ?? 'medium' : 'none';
+  const notes = [];
+  const drop = (key, label) => { if (o[key]) notes.push(`Removed ${label}, which ${to} does not accept.`); delete o[key]; };
+  drop('frequencyPenalty', 'Frequency Penalty');
+  drop('presencePenalty', 'Presence Penalty');
+  if (reasoned) { drop('temperature', 'Sampling Temperature'); drop('topP', 'Top P'); drop('topLogprobs', 'Top Logprobs'); }
+  delete o.reasoningEffort;
+  if (responses) extra.reasoning = { ...extra.reasoning, effort };
+  else {
+    extra.reasoning_effort = effort;
+    const max = extra.max_tokens ?? (o.maxTokens > 0 ? o.maxTokens : undefined);
+    delete extra.max_tokens;
+    delete o.maxTokens;
+    if (max !== undefined) extra.max_completion_tokens = max;
+  }
+  o.extraBody = JSON.stringify(extra);
+  p.options = o;
+  notes.push('Uses the Extra Body option, which needs n8n 2.34 or later. Update n8n before you import this.');
+  return { notes };
+}
+
+function checkOpenAi(node, connectedTools) {
+  const p = node.parameters ?? {};
+  const v = Number(node.typeVersion ?? 1);
+  const out = (rule, message, action, r = {}, severity = 'breaking') => ({ rule, severity, target: 'OpenAI', message, action, fix: r.fix ?? 'manual', notes: r.notes ?? [] });
+
+  if (node.type === OPENAI && v < 2 && p.resource === 'assistant') return out('openai-assistants', 'OpenAI shut down the Assistants API on 26 August 2026.', 'Rebuild it with an AI Agent, or the OpenAI node, "Message a Model".');
+
+  if (node.type === B + 'httpRequest' || node.type === B + 'code') {
+    const text = JSON.stringify(p);
+    if (!text.includes('api.openai.com')) return null;
+    const hit = Object.keys(RETIRED_MODELS).find((id) => new RegExp(`["'\`\\\\]${id.replace(/\./g, '\\.')}["'\`\\\\]`).test(text));
+    if (!hit) return null;
+    const m = RETIRED_MODELS[hit];
+    return out('openai-model-shutdown', `Calls ${hit}. OpenAI's shutdown date for it is ${m.date}.`, `Change the model to ${m.replacement} and check the other settings against OpenAI's guide.`);
+  }
+
+  const chat = node.type === CHAT;
+  if (!chat && node.type !== OPENAI) return null;
+  if (chat && !official(p.options?.baseURL)) return null; // someone else's server decides which models it keeps
+  const field = chat ? 'model' : 'modelId';
+  const raw = p[field];
+  const id = raw && typeof raw === 'object' ? raw.value : raw;
+  if (chat && (id === undefined || id === '')) return out('openai-model-default', 'No model is saved, so this node uses the default of your n8n version. Older defaults have been shut down by OpenAI.', 'Open the node and choose a current model.', {}, 'review');
+  if (isExpr(id)) {
+    const hit = Object.keys(RETIRED_MODELS).find((k) => new RegExp(`(?<![\\w.-])${k.replace(/\./g, '\\.')}(?![\\w.-])`).test(id));
+    return hit ? out('openai-model-shutdown', `The model expression can choose ${hit}. OpenAI's shutdown date for it is ${RETIRED_MODELS[hit].date}.`, `Change it to ${RETIRED_MODELS[hit].replacement}.`) : null;
+  }
+  const m = lookup(id);
+  if (!m) return null;
+  const message = `Uses ${id}. OpenAI's shutdown date for ${m.fineTuned ? 'its base model' : 'it'} is ${m.date}.`;
+  const action = `Replace with ${m.replacement}.`;
+  const manual = (note) => out('openai-model-shutdown', message, action, { notes: note ? [note] : [] });
+  if (m.fineTuned) return manual('This is your own fine-tuned model. It has no direct replacement, so test the new model with your prompts.');
+  if (![JAN, DEC].includes(m.date) || m.replacement.includes(' ')) return manual();
+
+  const next = clone(p);
+  let r;
+  if (chat) r = moveChatModel(node, next, m.replacement, m.date);
+  else {
+    if ((p.resource ?? 'text') !== 'text') return manual('For images, raise the token limit too: the new model spends part of it on reasoning.');
+    const o = next.options ?? {};
+    const notes = [];
+    const drop = (key, label) => { if (o[key] !== undefined) notes.push(`Removed ${label}, which ${m.replacement} does not accept here.`); delete o[key]; };
+    if (v < 2) {
+      if (connectedTools) return manual(`This node version uses Chat Completions, where ${m.replacement} accepts tools only with reasoning off. Recreate the node (version 2) and reconnect the tools.`);
+      drop('temperature', 'Output Randomness (Temperature)'); drop('topP', 'Output Randomness (Top P)'); drop('frequency_penalty', 'Frequency Penalty'); drop('presence_penalty', 'Presence Penalty');
+    } else {
+      drop('temperature', 'Output Randomness (Temperature)'); drop('topP', 'Output Randomness (Top P)'); drop('topLogprobs', 'Top Logprobs');
+      if (m.date === JAN) o.reasoning = { reasoningOptions: { effort: 'low', summary: 'none' } };
+    }
+    if (o.maxTokens !== undefined) notes.push('The token limit now includes reasoning. Raise it if answers come back cut off or empty.');
+    if (Object.keys(o).length || next.options) next.options = o;
+    r = { notes };
+  }
+  if (r.manual) return manual(r.manual);
+  next[field] = raw && typeof raw === 'object' ? { ...defined({ ...raw, cachedResultName: undefined, cachedResultUrl: undefined }), mode: 'id', value: m.replacement } : m.replacement;
+  node.parameters = next;
+  return out('openai-model-shutdown', message, action, { fix: 'auto-review', notes: [...r.notes, ANSWERS] });
+}
+
 // ---------------------------------------------------------------- checks for nodes that still exist
 
 function checkNode(node) {
@@ -258,6 +386,7 @@ export function parseWorkflows(input) {
 export function analyzeWorkflow(workflow, { fix = true } = {}) {
   const migrated = clone(workflow);
   const findings = [];
+  const withTools = new Set(Object.values(workflow.connections ?? {}).flatMap((c) => (c?.ai_tool ?? []).flat()).map((c) => c?.node));
   for (const node of migrated.nodes) {
     const base = { node: node.name, nodeType: node.type, disabled: Boolean(node.disabled) };
     const inV2 = Object.hasOwn(REMOVED_IN_V2, node.type);
@@ -284,6 +413,8 @@ export function analyzeWorkflow(workflow, { fix = true } = {}) {
       continue;
     }
     for (const c of checkNode(node)) findings.push({ ...base, ...c, fix: 'manual', notes: [] });
+    const ai = checkOpenAi(node, withTools.has(node.name));
+    if (ai) findings.push({ ...base, ...ai });
   }
   const live = findings.filter((x) => !x.disabled);
   const count = (k, v) => findings.filter((x) => x[k] === v).length;
@@ -308,5 +439,5 @@ export function analyzeWorkflow(workflow, { fix = true } = {}) {
 export function summarize(results) {
   const sum = (k) => results.reduce((a, r) => a + r[k], 0);
   const n = (s) => results.filter((r) => r.status === s).length;
-  return { workflows: results.length, ready: n('ready'), needReview: n('review'), willBreak: n('breaks'), breakingIssues: sum('breaking'), breakingLeftAfterFix: sum('breakingAfterFix'), autoFixed: sum('autoFixed') + sum('autoFixedNeedsReview') };
+  return { workflows: results.length, ready: n('ready'), needReview: n('review'), willBreak: n('breaks'), breakingIssues: sum('breaking'), openAiShutdowns: results.reduce((a, r) => a + r.findings.filter((f) => f.target === 'OpenAI' && f.severity === 'breaking').length, 0), breakingLeftAfterFix: sum('breakingAfterFix'), autoFixed: sum('autoFixed') + sum('autoFixedNeedsReview') };
 }

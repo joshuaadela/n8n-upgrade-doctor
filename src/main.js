@@ -80,7 +80,7 @@ try {
   const summary = { ...summarize(results), errors, stoppedAtBudget: stopped };
   await Actor.setValue('OUTPUT', summary);
   const status = results.length
-    ? `${summary.willBreak} of ${summary.workflows} workflows break in n8n 3.0. ${summary.autoFixed} nodes fixed automatically.${stopped ? ' Stopped at your run budget.' : ''}`
+    ? `${summary.willBreak} of ${summary.workflows} workflows will break. ${summary.autoFixed} nodes fixed automatically.${stopped ? ' Stopped at your run budget.' : ''}`
     : `Nothing scanned. ${errors[0].source}: ${errors[0].error}`;
   await Actor.exit(status);
 } catch (e) {

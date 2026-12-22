@@ -16,7 +16,7 @@ else {
     out.stats = (await api(`/acts/${id}`)).data.stats;
     const schema = JSON.parse(readFileSync('.actor/input_schema.json', 'utf8'));
     const items = await api(`/acts/${id}/run-sync-get-dataset-items?timeout=120`, { method: 'POST', body: JSON.stringify({ workflowJson: schema.properties.workflowJson.prefill }) });
-    out.healthy = items[0]?.autoFixed === 2 && Boolean(items[0]?.migratedWorkflowUrl);
+    out.healthy = items[0]?.autoFixed === 2 && items[0]?.autoFixedNeedsReview === 1 && Boolean(items[0]?.migratedWorkflowUrl);
     if (!out.healthy) out.problem = 'Live run did not return the expected result';
   } catch (e) { out.problem = e.message; }
 }
